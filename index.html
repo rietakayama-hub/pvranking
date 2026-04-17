@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>月別アクセスランキング ダッシュボード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
+        <div class="p-6 md:p-8">
+            <h1 class="text-2xl font-bold text-gray-800 mb-6 text-center">月別アクセスランキング トップ10</h1>
+
+            <!-- フィルター -->
+            <div class="mb-8 flex justify-center items-center space-x-4">
+                <label for="monthSelect" class="font-medium text-gray-700">年月を選択:</label>
+                <select id="monthSelect" class="border border-gray-300 rounded-md shadow-sm py-2 px-4 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <!-- オプションはJavaScriptで動的に生成します -->
+                </select>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- グラフ領域 -->
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h2 id="chartTitle" class="text-lg font-semibold text-gray-700 mb-4 text-center">グラフ</h2>
+                    <div class="relative h-64 md:h-80 w-full">
+                        <canvas id="rankingChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- テーブル領域 -->
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h2 id="tableTitle" class="text-lg font-semibold text-gray-700 mb-4 text-center">ランキング表</h2>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-100">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">順位</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">国</th>
+                                    <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">ユーザー数</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- テーブル行はJavaScriptで動的に生成します -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // PDFから抽出したデータ
+        const rawData = [
+            { rank: 1, country: "United States", month: "2026年4月", users: 379 },
+            { rank: 2, country: "Vietnam", month: "2026年4月", users: 317 },
+            { rank: 3, country: "Japan", month: "2026年4月", users: 247 },
+            { rank: 4, country: "Singapore", month: "2026年4月", users: 191 },
+            { rank: 5, country: "Hong Kong", month: "2026年4月", users: 113 },
+            { rank: 6, country: "Germany", month: "2026年4月", users: 59 },
+            { rank: 7, country: "India", month: "2026年4月", users: 54 },
+            { rank: 8, country: "South Korea", month: "2026年4月", users: 31 },
+            { rank: 9, country: "Brazil", month: "2026年4月", users: 23 },
+            { rank: 10, country: "Iraq", month: "2026年4月", users: 22 },
+
+            { rank: 1, country: "United States", month: "2026年3月", users: 343 },
+            { rank: 2, country: "Japan", month: "2026年3月", users: 290 },
+            { rank: 3, country: "South Korea", month: "2026年3月", users: 36 },
+            { rank: 4, country: "India", month: "2026年3月", users: 27 },
+            { rank: 5, country: "Hong Kong", month: "2026年3月", users: 26 },
+            { rank: 6, country: "Singapore", month: "2026年3月", users: 25 },
+            { rank: 7, country: "Vietnam", month: "2026年3月", users: 24 },
+            { rank: 8, country: "China", month: "2026年3月", users: 22 },
+            { rank: 9, country: "Taiwan", month: "2026年3月", users: 17 },
+            { rank: 10, country: "Germany", month: "2026年3月", users: 6 },
+
+            { rank: 1, country: "Japan", month: "2026年2月", users: 627 },
+            { rank: 2, country: "United States", month: "2026年2月", users: 316 },
+            { rank: 3, country: "South Korea", month: "2026年2月", users: 68 },
+            { rank: 4, country: "India", month: "2026年2月", users: 58 },
+            { rank: 5, country: "Brazil", month: "2026年2月", users: 49 },
+            { rank: 6, country: "Iraq", month: "2026年2月", users: 40 },
+            { rank: 7, country: "Taiwan", month: "2026年2月", users: 37 },
+            { rank: 8, country: "Vietnam", month: "2026年2月", users: 36 },
+            { rank: 9, country: "Singapore", month: "2026年2月", users: 19 },
+            { rank: 10, country: "Hong Kong", month: "2026年2月", users: 16 },
+
+            { rank: 1, country: "United States", month: "2026年1月", users: 1006 },
+            { rank: 2, country: "Japan", month: "2026年1月", users: 722 },
+            { rank: 3, country: "Brazil", month: "2026年1月", users: 259 },
+            { rank: 4, country: "Vietnam", month: "2026年1月", users: 195 },
+            { rank: 5, country: "India", month: "2026年1月", users: 173 },
+            { rank: 6, country: "Singapore", month: "2026年1月", users: 171 },
+            { rank: 7, country: "Germany", month: "2026年1月", users: 156 },
+            { rank: 8, country: "Iraq", month: "2026年1月", users: 145 },
+            { rank: 9, country: "Hong Kong", month: "2026年1月", users: 100 },
+            { rank: 10, country: "Taiwan", month: "2026年1月", users: 59 },
+
+            { rank: 1, country: "Singapore", month: "2025年12月", users: 635 },
+            { rank: 2, country: "Japan", month: "2025年12月", users: 330 },
+            { rank: 3, country: "United States", month: "2025年12月", users: 238 },
+            { rank: 4, country: "China", month: "2025年12月", users: 99 },
+            { rank: 5, country: "India", month: "2025年12月", users: 44 },
+            { rank: 6, country: "Iraq", month: "2025年12月", users: 33 },
+            { rank: 7, country: "Brazil", month: "2025年12月", users: 28 },
+            { rank: 8, country: "Taiwan", month: "2025年12月", users: 20 },
+            { rank: 9, country: "South Korea", month: "2025年12月", users: 15 },
+            { rank: 10, country: "Vietnam", month: "2025年12月", users: 12 },
+
+            { rank: 1, country: "China", month: "2025年11月", users: 45655 },
+            { rank: 2, country: "Singapore", month: "2025年11月", users: 11659 },
+            { rank: 3, country: "United States", month: "2025年11月", users: 416 },
+            { rank: 4, country: "Japan", month: "2025年11月", users: 277 },
+            { rank: 5, country: "Taiwan", month: "2025年11月", users: 53 },
+            { rank: 6, country: "Hong Kong", month: "2025年11月", users: 50 },
+            { rank: 7, country: "Iraq", month: "2025年11月", users: 49 },
+            { rank: 8, country: "Brazil", month: "2025年11月", users: 44 },
+            { rank: 9, country: "India", month: "2025年11月", users: 33 },
+            { rank: 10, country: "South Korea", month: "2025年11月", users: 31 },
+
+            { rank: 1, country: "Singapore", month: "2025年10月", users: 5274 },
+            { rank: 2, country: "United States", month: "2025年10月", users: 267 },
+            { rank: 3, country: "Japan", month: "2025年10月", users: 231 },
+            { rank: 4, country: "South Korea", month: "2025年10月", users: 38 },
+            { rank: 5, country: "Hong Kong", month: "2025年10月", users: 22 },
+            { rank: 6, country: "India", month: "2025年10月", users: 16 },
+            { rank: 7, country: "Taiwan", month: "2025年10月", users: 12 },
+            { rank: 8, country: "Germany", month: "2025年10月", users: 9 },
+            { rank: 9, country: "Brazil", month: "2025年10月", users: 3 },
+            { rank: 10, country: "Vietnam", month: "2025年10月", users: 2 },
+
+            { rank: 1, country: "China", month: "2025年9月", users: 1342 },
+            { rank: 2, country: "Japan", month: "2025年9月", users: 197 },
+            { rank: 3, country: "United States", month: "2025年9月", users: 107 },
+            { rank: 4, country: "Singapore", month: "2025年9月", users: 103 },
+            { rank: 5, country: "South Korea", month: "2025年9月", users: 58 },
+            { rank: 6, country: "India", month: "2025年9月", users: 22 },
+            { rank: 7, country: "Taiwan", month: "2025年9月", users: 12 },
+            { rank: 8, country: "Hong Kong", month: "2025年9月", users: 11 },
+            { rank: 9, country: "Germany", month: "2025年9月", users: 5 },
+            { rank: 10, country: "Vietnam", month: "2025年9月", users: 2 },
+
+            { rank: 1, country: "Japan", month: "2025年8月", users: 275 },
+            { rank: 2, country: "United States", month: "2025年8月", users: 67 },
+            { rank: 3, country: "Taiwan", month: "2025年8月", users: 31 },
+            { rank: 4, country: "China", month: "2025年8月", users: 25 },
+            { rank: 4, country: "South Korea", month: "2025年8月", users: 25 },
+            { rank: 6, country: "Singapore", month: "2025年8月", users: 21 },
+            { rank: 7, country: "India", month: "2025年8月", users: 10 },
+            { rank: 8, country: "Hong Kong", month: "2025年8月", users: 7 },
+            { rank: 9, country: "Germany", month: "2025年8月", users: 5 },
+            { rank: 10, country: "Brazil", month: "2025年8月", users: 2 },
+
+            { rank: 1, country: "United States", month: "2025年7月", users: 200 },
+            { rank: 2, country: "Japan", month: "2025年7月", users: 180 },
+            { rank: 3, country: "India", month: "2025年7月", users: 25 },
+            { rank: 4, country: "Taiwan", month: "2025年7月", users: 16 },
+            { rank: 5, country: "China", month: "2025年7月", users: 15 },
+            { rank: 5, country: "Hong Kong", month: "2025年7月", users: 15 },
+            { rank: 7, country: "Singapore", month: "2025年7月", users: 13 },
+            { rank: 7, country: "South Korea", month: "2025年7月", users: 13 },
+            { rank: 9, country: "Vietnam", month: "2025年7月", users: 5 },
+            { rank: 9, country: "Germany", month: "2025年7月", users: 5 },
+
+            { rank: 1, country: "Japan", month: "2025年6月", users: 96 },
+            { rank: 2, country: "United States", month: "2025年6月", users: 62 },
+            { rank: 3, country: "Hong Kong", month: "2025年6月", users: 14 },
+            { rank: 4, country: "Singapore", month: "2025年6月", users: 12 },
+            { rank: 5, country: "China", month: "2025年6月", users: 10 },
+            { rank: 5, country: "Taiwan", month: "2025年6月", users: 10 },
+            { rank: 5, country: "Germany", month: "2025年6月", users: 10 },
+            { rank: 8, country: "South Korea", month: "2025年6月", users: 6 },
+            { rank: 9, country: "Vietnam", month: "2025年6月", users: 5 },
+            { rank: 10, country: "India", month: "2025年6月", users: 2 },
+
+            { rank: 1, country: "Japan", month: "2025年5月", users: 113 },
+            { rank: 2, country: "United States", month: "2025年5月", users: 59 },
+            { rank: 3, country: "Taiwan", month: "2025年5月", users: 20 },
+            { rank: 4, country: "China", month: "2025年5月", users: 17 },
+            { rank: 5, country: "Germany", month: "2025年5月", users: 14 },
+            { rank: 6, country: "Singapore", month: "2025年5月", users: 13 },
+            { rank: 7, country: "Hong Kong", month: "2025年5月", users: 10 },
+            { rank: 8, country: "India", month: "2025年5月", users: 8 },
+            { rank: 9, country: "South Korea", month: "2025年5月", users: 7 },
+            { rank: 10, country: "Vietnam", month: "2025年5月", users: 2 },
+
+            { rank: 1, country: "Japan", month: "2025年4月", users: 90 },
+            { rank: 2, country: "United States", month: "2025年4月", users: 32 },
+            { rank: 3, country: "Taiwan", month: "2025年4月", users: 14 },
+            { rank: 4, country: "China", month: "2025年4月", users: 9 },
+            { rank: 5, country: "Germany", month: "2025年4月", users: 6 },
+            { rank: 6, country: "Singapore", month: "2025年4月", users: 5 },
+            { rank: 7, country: "South Korea", month: "2025年4月", users: 2 },
+            { rank: 7, country: "Vietnam", month: "2025年4月", users: 2 },
+            { rank: 9, country: "India", month: "2025年4月", users: 1 },
+            { rank: 9, country: "Hong Kong", month: "2025年4月", users: 1 }
+        ];
+
+        // 利用可能な月を抽出 (2026年4月から2025年4月まで降順になるように配列を定義)
+        const availableMonths = [
+            "2026年4月", "2026年3月", "2026年2月", "2026年1月",
+            "2025年12月", "2025年11月", "2025年10月", "2025年9月",
+            "2025年8月", "2025年7月", "2025年6月", "2025年5月", "2025年4月"
+        ];
+
+        let currentChart = null;
+
+        // 初期化関数
+        function init() {
+            const selectElement = document.getElementById('monthSelect');
+            
+            // セレクトボックスにオプションを追加
+            availableMonths.forEach(month => {
+                const option = document.createElement('option');
+                option.value = month;
+                option.textContent = month;
+                selectElement.appendChild(option);
+            });
+
+            // セレクトボックスの変更イベントリスナーを設定
+            selectElement.addEventListener('change', (e) => {
+                updateDashboard(e.target.value);
+            });
+
+            // 初期表示 (最新月)
+            updateDashboard(availableMonths[0]);
+        }
+
+        // ダッシュボードの更新
+        function updateDashboard(selectedMonth) {
+            // 選択された月のデータをフィルタリング
+            const monthData = rawData.filter(item => item.month === selectedMonth);
+            
+            // 順位順に並び替え (同順位の処理なども考慮)
+            monthData.sort((a, b) => a.rank - b.rank);
+
+            updateTable(monthData, selectedMonth);
+            updateChart(monthData, selectedMonth);
+        }
+
+        // テーブルの更新
+        function updateTable(data, month) {
+            document.getElementById('tableTitle').textContent = `${month} ランキング表`;
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = ''; // クリア
+
+            data.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                // 1位〜3位は背景色を少し変える
+                if (item.rank === 1) tr.classList.add('bg-yellow-50');
+                else if (item.rank === 2) tr.classList.add('bg-gray-100');
+                else if (item.rank === 3) tr.classList.add('bg-orange-50');
+                else tr.classList.add('bg-white');
+
+                tr.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-bold text-gray-900">${item.rank}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${item.country}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-right font-medium">${item.users.toLocaleString()}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // グラフの更新
+        function updateChart(data, month) {
+            document.getElementById('chartTitle').textContent = `${month} アクティブユーザー数`;
+            
+            const ctx = document.getElementById('rankingChart').getContext('2d');
+            
+            // 既存のグラフがあれば破棄
+            if (currentChart) {
+                currentChart.destroy();
+            }
+
+            // ラベル(国名)とデータ(ユーザー数)の配列を作成
+            // グラフは左から右へ1位→10位と並べたいので、そのままの順序を使用
+            const labels = data.map(item => item.country);
+            const userCounts = data.map(item => item.users);
+
+            // Chart.jsで棒グラフを描画
+            currentChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'ユーザー数',
+                        data: userCounts,
+                        backgroundColor: 'rgba(59, 130, 246, 0.7)', // Tailwind's blue-500 with opacity
+                        borderColor: 'rgb(37, 99, 235)', // Tailwind's blue-600
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false // 凡例は隠す
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.parsed.y.toLocaleString() + ' users';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            // 対数スケールにする設定 (10月、11月などの巨大な外れ値に対応するため)
+                            type: 'logarithmic',
+                            title: {
+                                display: true,
+                                text: 'ユーザー数 (対数スケール)'
+                            },
+                            ticks: {
+                                // 読みやすくフォーマット
+                                callback: function(value, index, values) {
+                                    if (value === 1 || value === 10 || value === 100 || value === 1000 || value === 10000 || value === 100000) {
+                                        return value.toLocaleString();
+                                    }
+                                    return null;
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                autoSkip: false,
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ページ読み込み完了時に初期化
+        window.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
